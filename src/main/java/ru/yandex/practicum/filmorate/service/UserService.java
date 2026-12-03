@@ -1,7 +1,7 @@
 package ru.yandex.practicum.filmorate.service;
 
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import ru.yandex.practicum.filmorate.exception.NotFoundException;
 import ru.yandex.practicum.filmorate.exception.ValidationException;
@@ -13,13 +13,9 @@ import java.util.List;
 
 @Slf4j
 @Service
+@RequiredArgsConstructor
 public class UserService {
     private final UserStorage userStorage;
-
-    @Autowired
-    public UserService(UserStorage userStorage) {
-        this.userStorage = userStorage;
-    }
 
     public Collection<User> findAll() {
         return userStorage.getAll();
@@ -43,36 +39,30 @@ public class UserService {
 
     public void addFriend(long id, long friendId) {
         checkDifferent(id, friendId);
-        User user = getById(id);
-        User friend = getById(friendId);
-        user.getFriends().add(friendId);
-        friend.getFriends().add(id);
-        log.info("Пользователи {} и {} теперь друзья", id, friendId);
+        getById(id);
+        getById(friendId);
+        userStorage.addFriend(id, friendId);
+        log.info("Пользователь {} добавил в друзья пользователя {}", id, friendId);
     }
 
     public void removeFriend(long id, long friendId) {
         checkDifferent(id, friendId);
-        User user = getById(id);
-        User friend = getById(friendId);
-        user.getFriends().remove(friendId);
-        friend.getFriends().remove(id);
-        log.info("Пользователи {} и {} больше не друзья", id, friendId);
+        getById(id);
+        getById(friendId);
+        userStorage.removeFriend(id, friendId);
+        log.info("Пользователь {} удалил из друзей пользователя {}", id, friendId);
     }
 
     public List<User> getFriends(long id) {
-        return getById(id).getFriends().stream()
-                .map(this::getById)
-                .toList();
+        getById(id);
+        return userStorage.getFriends(id);
     }
 
     public List<User> getCommonFriends(long id, long otherId) {
         checkDifferent(id, otherId);
-        User user = getById(id);
-        User other = getById(otherId);
-        return user.getFriends().stream()
-                .filter(other.getFriends()::contains)
-                .map(this::getById)
-                .toList();
+        getById(id);
+        getById(otherId);
+        return userStorage.getCommonFriends(id, otherId);
     }
 
     private void checkDifferent(long id, long otherId) {

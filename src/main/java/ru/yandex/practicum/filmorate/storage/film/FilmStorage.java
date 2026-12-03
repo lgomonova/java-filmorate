@@ -18,4 +18,8 @@ public interface FilmStorage {
     Optional<Film> getById(long id);
 
     List<Film> getPopular(int count);
+
+    void addLike(long filmId, long userId);
+
+    void removeLike(long filmId, long userId);
 }
