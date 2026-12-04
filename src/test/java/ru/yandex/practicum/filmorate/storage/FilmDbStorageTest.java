@@ -185,5 +185,9 @@ class FilmDbStorageTest {
         assertThat(genreStorage.getAll()).hasSize(6);
         assertThat(genreStorage.getById(1)).contains(new Genre(1, "Комедия"));
         assertThat(genreStorage.getById(9999)).isEmpty();
+        assertThat(genreStorage.getByIds(List.of(2, 1)))
+                .containsExactly(new Genre(1, "Комедия"), new Genre(2, "Драма"));
+        assertThat(genreStorage.getByIds(List.of(1, 9999))).hasSize(1);
+        assertThat(genreStorage.getByIds(List.of())).isEmpty();
     }
 }

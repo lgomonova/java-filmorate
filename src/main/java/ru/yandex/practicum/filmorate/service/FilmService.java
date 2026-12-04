@@ -14,6 +14,8 @@ import ru.yandex.practicum.filmorate.storage.user.UserStorage;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -73,12 +75,13 @@ public class FilmService {
             log.warn("Рейтинг с id = {} не найден", film.getMpa().getId());
             throw new NotFoundException("Рейтинг с id = " + film.getMpa().getId() + " не найден");
         }
-        if (film.getGenres() != null) {
-            for (Genre genre : film.getGenres()) {
-                if (genreStorage.getById(genre.getId()).isEmpty()) {
-                    log.warn("Жанр с id = {} не найден", genre.getId());
-                    throw new NotFoundException("Жанр с id = " + genre.getId() + " не найден");
-                }
+        if (film.getGenres() != null && !film.getGenres().isEmpty()) {
+            Set<Integer> genreIds = film.getGenres().stream()
+                    .map(Genre::getId)
+                    .collect(Collectors.toSet());
+            if (genreStorage.getByIds(genreIds).size() < genreIds.size()) {
+                log.warn("Не все жанры найдены, переданные id = {}", genreIds);
+                throw new NotFoundException("Один или несколько жанров не найдены");
             }
         }
     }

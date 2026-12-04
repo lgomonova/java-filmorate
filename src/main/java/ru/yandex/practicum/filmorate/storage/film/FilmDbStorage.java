@@ -3,6 +3,7 @@ package ru.yandex.practicum.filmorate.storage.film;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.support.GeneratedKeyHolder;
 import org.springframework.jdbc.support.KeyHolder;
 import org.springframework.stereotype.Component;
@@ -16,11 +17,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Types;
-import java.util.Collection;
-import java.util.LinkedHashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 
 @Slf4j
 @Component
@@ -82,7 +79,7 @@ public class FilmDbStorage implements FilmStorage {
     @Override
     public Collection<Film> getAll() {
         List<Film> films = jdbcTemplate.query(SELECT_FILMS + " ORDER BY f.id", this::mapFilm);
-        films.forEach(this::loadGenres);
+        loadGenres(films);
         return films;
     }
 
@@ -92,9 +89,8 @@ public class FilmDbStorage implements FilmStorage {
         if (films.isEmpty()) {
             return Optional.empty();
         }
-        Film film = films.get(0);
-        loadGenres(film);
-        return Optional.of(film);
+        loadGenres(films);
+        return Optional.of(films.get(0));
     }
 
     @Override
@@ -105,7 +101,7 @@ public class FilmDbStorage implements FilmStorage {
                 + " ORDER BY COALESCE(l.likes_count, 0) DESC, f.id"
                 + " LIMIT ?";
         List<Film> films = jdbcTemplate.query(sql, this::mapFilm, count);
-        films.forEach(this::loadGenres);
+        loadGenres(films);
         return films;
     }
 
@@ -135,13 +131,19 @@ public class FilmDbStorage implements FilmStorage {
                 });
     }
 
-    private void loadGenres(Film film) {
-        String sql = "SELECT g.id, g.name FROM film_genres fg JOIN genres g ON g.id = fg.genre_id "
-                + "WHERE fg.film_id = ? ORDER BY g.id";
-        List<Genre> genres = jdbcTemplate.query(sql,
-                (rs, rowNum) -> new Genre(rs.getInt("id"), rs.getString("name")), film.getId());
-        Set<Genre> result = new LinkedHashSet<>(genres);
-        film.setGenres(result);
+    private void loadGenres(List<Film> films) {
+        if (films.isEmpty()) {
+            return;
+        }
+        List<Long> filmIds = films.stream().map(Film::getId).toList();
+        String placeholders = String.join(", ", Collections.nCopies(filmIds.size(), "?"));
+        String sql = "SELECT fg.film_id, g.id, g.name FROM film_genres fg JOIN genres g ON g.id = fg.genre_id "
+                + "WHERE fg.film_id IN (" + placeholders + ") ORDER BY g.id";
+        Map<Long, Set<Genre>> genresByFilmId = new HashMap<>();
+        jdbcTemplate.query(sql, (RowCallbackHandler) rs -> genresByFilmId
+                .computeIfAbsent(rs.getLong("film_id"), id -> new LinkedHashSet<>())
+                .add(new Genre(rs.getInt("id"), rs.getString("name"))), filmIds.toArray());
+        films.forEach(film -> film.setGenres(genresByFilmId.getOrDefault(film.getId(), new LinkedHashSet<>())));
     }
 
     private Film mapFilm(ResultSet rs, int rowNum) throws SQLException {
